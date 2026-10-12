@@ -41,8 +41,9 @@ to PDF/XLSX, and auto-refreshed on a timer.
    click **Detect Chat ID** and pick the channel from the list.
 2. **Set a watch:** fetch fares, then right-click a row (or select it and use
    *Alerts → Set Price Watch for Selected Row...*) and enter your target price.
-3. **See your watches:** *Alerts → View Price Watches...* lists each watch with
-   its current price and status, and lets you edit or remove them.
+3. **See your watches:** rows with a watch set show in **bold blue** in the main
+   table. *Alerts → View Price Watches...* lists each watch with its current price
+   and status, and lets you edit or remove them.
 
 A watch alerts when the price is **at or below** your target. It won't repeat
 on every refresh: you're alerted again only if the price drops *further*, or

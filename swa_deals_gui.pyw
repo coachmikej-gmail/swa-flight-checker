@@ -15,6 +15,7 @@ import sqlite3
 import threading
 import tkinter as tk
 from datetime import datetime, timedelta
+from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 # Shown in the Help > About box — bump APP_VERSION alongside CHANGELOG.md entries.
@@ -802,6 +803,11 @@ class App(tk.Tk):
 
         self.tree.tag_configure("price_up", background="#f8d7da")    # light red
         self.tree.tag_configure("price_down", background="#d4edda")  # light green
+        # Rows with a price watch set: bold + blue text. Only font/foreground, so it combines
+        # with the red/green background above instead of competing with it.
+        self.watch_font = tkfont.Font(font=ttk.Style().lookup("Treeview", "font") or "TkDefaultFont")
+        self.watch_font.configure(weight="bold")  # (kept on self so Tk doesn't discard it)
+        self.tree.tag_configure("watched", font=self.watch_font, foreground="#0b3d91")
         self.tree.bind("<Double-1>", self.on_row_double_click)
         self.row_menu = tk.Menu(self, tearoff=0)
         self.row_menu.add_command(label="Set Price Watch...", command=self.set_watch_for_selected_row)
@@ -1119,7 +1125,7 @@ class App(tk.Tk):
         if not text:
             count = len(self.settings["watches"])
             if count:
-                text = f"{count} price watch{'es' if count != 1 else ''} active"
+                text = f"{count} price watch{'es' if count != 1 else ''} active (bold blue rows)"
                 if not self.telegram_configured():
                     text += " (Telegram not set up)"
         self.alert_label.config(text=text, foreground="#b00020" if is_error else "#444444")
@@ -1128,6 +1134,7 @@ class App(tk.Tk):
         if not self.settings["watches"] and not self.alert_note[1]:
             self.alert_note = ("", False)
         self._update_alert_label()
+        self._refresh_row_tags()
         if self.watch_manager is not None and self.watch_manager.winfo_exists():
             self.watch_manager.refresh()
 
@@ -1264,11 +1271,31 @@ class App(tk.Tk):
         else:
             self.notify_polling = False
 
+    def _watched_dests(self):
+        """Airport codes with a price watch for the origin whose fares are in the table."""
+        return {w["dest"] for w in self.settings["watches"] if w["origin"] == self.previous_origin_code}
+
+    def _row_tags(self, code, watched):
+        tags = []
+        change = self.price_changes.get(code)
+        if change:
+            tags.append(f"price_{change}")
+        if code in watched:
+            tags.append("watched")
+        return tuple(tags)
+
+    def _refresh_row_tags(self):
+        """Re-style existing rows after a watch is added/removed. Done in place (rather
+        than rebuilding the table) so the current selection and scroll position survive."""
+        watched = self._watched_dests()
+        for item in self.tree.get_children():
+            self.tree.item(item, tags=self._row_tags(self.tree.item(item, "values")[3], watched))
+
     def populate_tree(self):
         self.tree.delete(*self.tree.get_children())
+        watched = self._watched_dests()
         for rank, city, state, code, dist, date_obj, price, mpd in self.display_rows:
-            change = self.price_changes.get(code)
-            tags = (f"price_{change}",) if change else ()
+            tags = self._row_tags(code, watched)
             delta = self.price_deltas.get(code)
             if delta is None:
                 delta_text = ""  # no previous price to compare against
