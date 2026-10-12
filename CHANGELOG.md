@@ -4,6 +4,18 @@ All notable changes to `swa_deals_gui.pyw` (formerly `swa_deals_gui.py`,
 and before that `bwi_deals_gui.py`; and its companion script,
 `build_bwi_deals.py`), newest first.
 
+## 1.15.0 — Watched rows stand out
+- Rows with a price watch set now show in **bold blue** in the results table, so
+  you can see at a glance which destinations you're watching.
+- The styling only changes font and text color, so it combines with the red/green
+  price-change highlights instead of replacing them (a watched row that dropped in
+  price is green with bold blue text).
+- Rows are restyled in place when you add or remove a watch, so your selection and
+  scroll position are kept; sorting keeps the styling. A watch only marks rows for
+  the home airport whose fares are on screen.
+- The watch count next to the home-airport dropdown now reads "N price watches
+  active (bold blue rows)".
+
 ## 1.14.0 — Background watcher
 - **`swa_watcher.py`:** a headless checker that runs your price watches without
   the app open. Each run reads `settings.json`, fetches fares for each home
