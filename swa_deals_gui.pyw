@@ -14,6 +14,7 @@ import queue
 import sqlite3
 import threading
 import tkinter as tk
+import webbrowser
 from datetime import datetime, timedelta
 from tkinter import font as tkfont
 from tkinter import messagebox, ttk
@@ -50,6 +51,7 @@ from swa_core import (
     MIN_AUTO_REFRESH_MINUTES,
     NETWORK_RETRY_SECONDS,
     TelegramError,
+    booking_url,
     detect_telegram_chats,
     fetch_deals,
     fetch_origin_airports,
@@ -699,6 +701,7 @@ class App(tk.Tk):
         self.alert_note = ("", False)  # (text, is_error) shown in the alert label until replaced
         self.watch_manager = None
         self.telegram_setup = None
+        self.history_windows = {}  # (origin, dest) -> its open PriceHistoryWindow, so a route opens only once
 
         self.rows = []
         self.display_rows = []
@@ -812,6 +815,7 @@ class App(tk.Tk):
         self.row_menu = tk.Menu(self, tearoff=0)
         self.row_menu.add_command(label="Set Price Watch...", command=self.set_watch_for_selected_row)
         self.row_menu.add_command(label="View Price History", command=self.show_history_for_selected_row)
+        self.row_menu.add_command(label="Open on Southwest.com", command=self.open_booking_for_selected_row)
         self.tree.bind("<Button-3>", self.on_row_right_click)
 
         vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
@@ -1046,25 +1050,46 @@ class App(tk.Tk):
         # previous_origin_code is the origin of the rows currently in the table;
         # self.origin_code may already point at a newer dropdown selection.
         origin = self.previous_origin_code
+
+        # Already open for this route? Bring that window forward instead of opening a second one.
+        existing = self.history_windows.get((origin, dest))
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()  # restores it if it was minimized
+            existing.lift()
+            existing.focus_force()
+            return
+
         try:
             history = load_price_history(origin, dest)
         except (sqlite3.Error, OSError) as exc:
             messagebox.showerror("Price history", f"Couldn't read the price history: {exc}")
             return
-        PriceHistoryWindow(self, f"Price history — {city}, {state} ({origin} → {dest})", history)
+        self.history_windows[(origin, dest)] = PriceHistoryWindow(
+            self, f"Price history — {city}, {state} ({origin} → {dest})", history)
 
-    def _selected_route(self):
+    def _selected_route(self, title="Price watch"):
         """(origin, dest, city, state) for the selected table row, or None (after telling the user)."""
         selection = self.tree.selection()
         if not selection or self.previous_origin_code is None:
-            messagebox.showinfo("Price watch", "Fetch the fares first, then select a row.")
+            messagebox.showinfo(title, "Fetch the fares first, then select a row.")
             return None
         values = self.tree.item(selection[0], "values")
         return self.previous_origin_code, values[3], values[1], values[2]
 
     def show_history_for_selected_row(self):
-        if self._selected_route():
+        if self._selected_route("Price history"):
             self._show_history_for_item(self.tree.selection()[0])
+
+    def open_booking_for_selected_row(self):
+        """Open Southwest's booking page for the selected route on the fare's departure
+        date (the same link the flight-deals page's own "Book now" button uses)."""
+        route = self._selected_route("Southwest.com")
+        if not route:
+            return
+        origin, dest, _city, _state = route
+        row = next((r for r in self.rows if r[3] == dest), None)
+        if row is not None:
+            webbrowser.open(booking_url(origin, dest, row[5]))
 
     # --- Price watches & Telegram alerts -------------------------------------
 

@@ -16,6 +16,8 @@ to PDF/XLSX, and auto-refreshed on a timer.
 - Distance (great-circle miles) and miles-per-dollar value for each route
 - Click any column header to sort; click again to reverse
 - Row highlighting (red/green) showing price changes since your last fetch
+- Right-click a row to set a price watch, view its price history, or open that
+  fare's booking page on southwest.com
 - Local price history: each route's price is saved to a small SQLite file
   next to the app (`price_history.db`) — only when it changes — and
   double-clicking a row opens a price-over-time chart
