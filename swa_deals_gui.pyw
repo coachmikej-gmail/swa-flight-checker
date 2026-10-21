@@ -702,6 +702,9 @@ class App(tk.Tk):
         self.watch_manager = None
         self.telegram_setup = None
         self.history_windows = {}  # (origin, dest) -> its open PriceHistoryWindow, so a route opens only once
+        self._tip_item = None      # table row the pointer is over (for the watch hover hint)
+        self._tip_job = None       # pending after() that will show the hint
+        self._tip_window = None    # the hint's Toplevel while it's visible
 
         self.rows = []
         self.display_rows = []
@@ -817,6 +820,11 @@ class App(tk.Tk):
         self.row_menu.add_command(label="View Price History", command=self.show_history_for_selected_row)
         self.row_menu.add_command(label="Open on Southwest.com", command=self.open_booking_for_selected_row)
         self.tree.bind("<Button-3>", self.on_row_right_click)
+        # Hover hint on watched rows. add="+" keeps Treeview's own click/scroll behavior.
+        self.tree.bind("<Motion>", self._on_tree_motion)
+        self.tree.bind("<Leave>", self._hide_row_tip)
+        self.tree.bind("<ButtonPress>", self._hide_row_tip, add="+")
+        self.tree.bind("<MouseWheel>", self._hide_row_tip, add="+")
 
         vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=vsb.set)
@@ -1035,6 +1043,9 @@ class App(tk.Tk):
             self._show_history_for_item(item)
 
     def on_row_right_click(self, event):
+        # Tk runs only the most specific binding, so the generic "hide on click" binding
+        # doesn't fire for a right-click; hide the hover hint here so it can't sit over the menu.
+        self._hide_row_tip()
         item = self.tree.identify_row(event.y)
         if not item or self.tree.identify_region(event.x, event.y) != "cell":
             return
@@ -1043,6 +1054,56 @@ class App(tk.Tk):
             self.row_menu.tk_popup(event.x_root, event.y_root)
         finally:
             self.row_menu.grab_release()
+
+    # --- Hover hint on rows with a price watch ---------------------------------
+
+    def _watch_for_item(self, item):
+        code = self.tree.item(item, "values")[3]
+        return self.watch_for(self.previous_origin_code, code)
+
+    def _on_tree_motion(self, event):
+        over = self.tree.identify_row(event.y) if self.tree.identify_region(event.x, event.y) == "cell" else ""
+        if over == (self._tip_item or ""):
+            return  # still on the same row: leave any hint (or pending hint) as it is
+        self._hide_row_tip()
+        self._tip_item = over
+        if over and self._watch_for_item(over):
+            # Wait a moment before showing, like a normal tooltip, so it doesn't flash as you sweep the mouse.
+            self._tip_job = self.after(400, self._show_row_tip, over, event.x_root, event.y_root)
+
+    def _show_row_tip(self, item, x_root, y_root):
+        self._tip_job = None
+        if not self.tree.exists(item):
+            return
+        watch = self._watch_for_item(item)
+        if watch is None:
+            return
+        _current, status = self.describe_watch(watch)
+        tip = tk.Toplevel(self)
+        tip.overrideredirect(True)  # no title bar/border; also never steals focus
+        tip.attributes("-topmost", True)
+        tk.Label(
+            tip, text=f"Price watch: alert at or below {fmt_money(watch['target'])}\n{status}",
+            justify="left", background="#ffffe0", foreground="#000000", relief="solid", borderwidth=1,
+            padx=6, pady=3,
+        ).pack()
+        tip.update_idletasks()
+        width, height = tip.winfo_reqwidth(), tip.winfo_reqheight()
+        x = min(x_root + 14, self.winfo_screenwidth() - width - 4)  # offset from the pointer so it never sits under it
+        y = y_root + 18
+        if y + height > self.winfo_screenheight() - 4:
+            y = y_root - height - 8  # no room below: flip above the pointer
+        tip.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+        self._tip_window = tip
+
+    def _hide_row_tip(self, _event=None):
+        if self._tip_job is not None:
+            self.after_cancel(self._tip_job)
+            self._tip_job = None
+        if self._tip_window is not None:
+            self._tip_window.destroy()
+            self._tip_window = None
+        self._tip_item = None
 
     def _show_history_for_item(self, item):
         values = self.tree.item(item, "values")
@@ -1160,6 +1221,7 @@ class App(tk.Tk):
             self.alert_note = ("", False)
         self._update_alert_label()
         self._refresh_row_tags()
+        self._hide_row_tip()  # its text may be out of date now
         if self.watch_manager is not None and self.watch_manager.winfo_exists():
             self.watch_manager.refresh()
 
@@ -1317,6 +1379,7 @@ class App(tk.Tk):
             self.tree.item(item, tags=self._row_tags(self.tree.item(item, "values")[3], watched))
 
     def populate_tree(self):
+        self._hide_row_tip()  # the rows it pointed at are about to be replaced
         self.tree.delete(*self.tree.get_children())
         watched = self._watched_dests()
         for rank, city, state, code, dist, date_obj, price, mpd in self.display_rows:
@@ -1460,6 +1523,7 @@ class App(tk.Tk):
         self.auto_refresh_job = self.after(self.auto_refresh_ms, self._auto_refresh_tick)
 
     def _on_close(self):
+        self._hide_row_tip()
         if self.auto_refresh_job is not None:
             self.after_cancel(self.auto_refresh_job)
         self._cancel_network_retry()
