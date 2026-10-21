@@ -21,7 +21,7 @@ from tkinter import messagebox, ttk
 
 # Shown in the Help > About box — bump APP_VERSION alongside CHANGELOG.md entries.
 APP_NAME = "SWA Flight Checker"
-APP_VERSION = "1.15.0"
+APP_VERSION = "1.16.0"
 APP_DESCRIPTION = (
     "Fetches live one-way Southwest Airlines flight deals departing your "
     "chosen home airport directly from southwest.com, with distance and "

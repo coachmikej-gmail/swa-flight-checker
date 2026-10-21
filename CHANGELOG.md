@@ -4,6 +4,24 @@ All notable changes to `swa_deals_gui.pyw` (formerly `swa_deals_gui.py`,
 and before that `bwi_deals_gui.py`; and its companion script,
 `build_bwi_deals.py`), newest first.
 
+## 1.16.0 — Price links, hover hints, one chart per route
+- **Open on Southwest.com:** the right-click menu on a row has a new option that
+  opens Southwest's booking page for that route on the fare's departure date (a
+  one-way, 1-passenger search — the same link the Telegram alerts and the
+  flight-deals page's own "Book now" buttons use).
+- **Hover hint on watched rows:** pause the mouse on a row that has a price watch
+  and a small note shows your target price and the watch's status (e.g. "$39
+  above target", "alert sent 10/12 15:00 at $79", or "alert failed"). It appears
+  after a short delay, repositions near screen edges, and is dismissed when the
+  pointer leaves, on any click or right-click, on scrolling, and when the watches
+  or table change.
+- **One price-history chart per route:** double-clicking (or "View Price History")
+  on a route that already has its chart open brings that window to the front —
+  restoring it if minimized — instead of opening a duplicate. A different route, or
+  the same destination from a different home airport, still gets its own window.
+- The "select a row first" message now uses a title that matches what you were
+  trying to do, instead of always saying "Price watch".
+
 ## 1.15.0 — Watched rows stand out
 - Rows with a price watch set now show in **bold blue** in the results table, so
   you can see at a glance which destinations you're watching.
