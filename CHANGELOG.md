@@ -4,6 +4,15 @@ All notable changes to `swa_deals_gui.pyw` (formerly `swa_deals_gui.py`,
 and before that `bwi_deals_gui.py`; and its companion script,
 `build_bwi_deals.py`), newest first.
 
+## 1.16.1 — Fares load automatically at startup
+- The app now fetches fares as soon as the window opens, so the table is filled
+  without clicking **Fetch Latest Deals** (it used to open empty). Clicking Fetch
+  yourself first doesn't cause a second fetch.
+- If the network isn't back yet at launch (e.g. right after waking or logging in),
+  there's no error popup: the status bar says it's retrying and it tries again every
+  30 seconds until the first fares load. Any other failure (e.g. Southwest changing
+  its site) still shows the error right away and isn't retried.
+
 ## 1.16.0 — Price links, hover hints, one chart per route
 - **Open on Southwest.com:** the right-click menu on a row has a new option that
   opens Southwest's booking page for that route on the fare's departure date (a

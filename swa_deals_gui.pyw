@@ -21,7 +21,7 @@ from tkinter import messagebox, ttk
 
 # Shown in the Help > About box — bump APP_VERSION alongside CHANGELOG.md entries.
 APP_NAME = "SWA Flight Checker"
-APP_VERSION = "1.16.0"
+APP_VERSION = "1.16.1"
 APP_DESCRIPTION = (
     "Fetches live one-way Southwest Airlines flight deals departing your "
     "chosen home airport directly from southwest.com, with distance and "
@@ -836,6 +836,12 @@ class App(tk.Tk):
             # Rare (unreadable settings.json); a popup so it isn't lost in the status bar.
             self.after(300, lambda: messagebox.showwarning("Settings", settings_warning))
         self.start_load_origins()
+        # Load fares as soon as the window is up, so the table isn't empty until you click Fetch.
+        self.after(400, self._startup_fetch)
+
+    def _startup_fetch(self):
+        if not self.fetching and not self.rows:  # (skip if you already clicked Fetch yourself)
+            self.start_fetch(auto=True)
 
     def start_load_origins(self):
         threading.Thread(target=self._load_origins_worker, daemon=True).start()
@@ -928,7 +934,8 @@ class App(tk.Tk):
 
     def _network_retry(self):
         self.network_retry_job = None
-        if self.auto_refresh_active and not self.fetching:
+        # Keep retrying for auto-refresh, and also until the first fares have loaded at startup.
+        if (self.auto_refresh_active or not self.rows) and not self.fetching:
             self.start_fetch(auto=True)
 
     def _poll_queue(self):
@@ -947,7 +954,7 @@ class App(tk.Tk):
 
         if result[0] == "network_error":
             detail = result[1]
-            if self.fetch_is_auto and self.auto_refresh_active:
+            if self.fetch_is_auto and (self.auto_refresh_active or not self.rows):
                 # Unattended refresh (often firing the instant the PC wakes from
                 # standby, before Wi-Fi/DNS is back): no popup, just say so and
                 # try again shortly. The table keeps showing the last good data.
