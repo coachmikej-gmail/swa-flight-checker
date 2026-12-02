@@ -16,6 +16,8 @@ to PDF/XLSX, and auto-refreshed on a timer.
 - Distance (great-circle miles) and miles-per-dollar value for each route
 - Click any column header to sort; click again to reverse
 - Row highlighting (red/green) showing price changes since your last fetch
+- "Show only price-watched routes" toggle: switch between the full fare list and just
+  the destinations you have a price watch on (exports follow what's shown)
 - Right-click a row to set a price watch, view its price history, or open that
   fare's booking page on southwest.com
 - Local price history: each route's price is saved to a small SQLite file

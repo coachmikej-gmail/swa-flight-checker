@@ -21,7 +21,7 @@ from tkinter import messagebox, ttk
 
 # Shown in the Help > About box — bump APP_VERSION alongside CHANGELOG.md entries.
 APP_NAME = "SWA Flight Checker"
-APP_VERSION = "1.16.1"
+APP_VERSION = "1.17.0"
 APP_DESCRIPTION = (
     "Fetches live one-way Southwest Airlines flight deals departing your "
     "chosen home airport directly from southwest.com, with distance and "
@@ -750,6 +750,15 @@ class App(tk.Tk):
         self.alert_label = ttk.Label(origin_frame, text="", foreground="#444444")
         self.alert_label.pack(side="right")
 
+        # Toggle: whole fare list, or only the routes that have a price watch.
+        self.watched_only_var = tk.BooleanVar(value=False)
+        self.filter_info_var = tk.StringVar(value="")
+        ttk.Checkbutton(
+            origin_frame, text="Show only price-watched routes", variable=self.watched_only_var,
+            command=self.on_filter_toggle,
+        ).pack(side="left", padx=(20, 0))
+        ttk.Label(origin_frame, textvariable=self.filter_info_var, foreground="#444444").pack(side="left", padx=(8, 0))
+
         self.fetch_btn = ttk.Button(top, text="Fetch Latest Deals", command=self.start_fetch)
         self.fetch_btn.pack(side="left")
 
@@ -1378,9 +1387,49 @@ class App(tk.Tk):
             tags.append("watched")
         return tuple(tags)
 
+    def _visible_rows(self):
+        """The rows currently shown: every fare, or just the price-watched routes when the
+        'Show only price-watched routes' toggle is on. Keeps the current sort order."""
+        if not self.watched_only_var.get():
+            return self.display_rows
+        watched = self._watched_dests()
+        return [row for row in self.display_rows if row[3] in watched]
+
+    def _update_filter_info(self):
+        if not self.rows:
+            self.filter_info_var.set("")
+        elif self.watched_only_var.get():
+            shown = len(self._visible_rows())
+            if shown:
+                self.filter_info_var.set(f"Showing {shown} of {len(self.rows)} routes")
+            else:
+                self.filter_info_var.set(f"No price watches set for {self.previous_origin_code} yet")
+        else:
+            self.filter_info_var.set("")
+
+    def on_filter_toggle(self):
+        self._repopulate_keep_view()
+
+    def _repopulate_keep_view(self):
+        """Rebuild the table but keep the same rows selected and the scroll position, so a
+        change that only adds/removes rows doesn't throw the user back to the top."""
+        selected = {self.tree.item(i, "values")[3] for i in self.tree.selection()}
+        top = self.tree.yview()[0]
+        self.populate_tree()
+        if selected:
+            self.tree.selection_set([i for i in self.tree.get_children() if self.tree.item(i, "values")[3] in selected])
+        self.tree.yview_moveto(top)
+
     def _refresh_row_tags(self):
-        """Re-style existing rows after a watch is added/removed. Done in place (rather
-        than rebuilding the table) so the current selection and scroll position survive."""
+        """Re-style existing rows after a watch is added/removed. Done in place (rather than
+        rebuilding the table) so the selection and scroll position survive, unless the
+        watched-only filter is on and the set of visible rows has to change."""
+        if self.watched_only_var.get():
+            expected = [row[3] for row in self._visible_rows()]
+            if expected != [self.tree.item(i, "values")[3] for i in self.tree.get_children()]:
+                self._repopulate_keep_view()
+                return
+            self._update_filter_info()
         watched = self._watched_dests()
         for item in self.tree.get_children():
             self.tree.item(item, tags=self._row_tags(self.tree.item(item, "values")[3], watched))
@@ -1389,7 +1438,8 @@ class App(tk.Tk):
         self._hide_row_tip()  # the rows it pointed at are about to be replaced
         self.tree.delete(*self.tree.get_children())
         watched = self._watched_dests()
-        for rank, city, state, code, dist, date_obj, price, mpd in self.display_rows:
+        self._update_filter_info()
+        for rank, city, state, code, dist, date_obj, price, mpd in self._visible_rows():
             tags = self._row_tags(code, watched)
             delta = self.price_deltas.get(code)
             if delta is None:
@@ -1433,10 +1483,23 @@ class App(tk.Tk):
 
         self.populate_tree()
 
+    def _rows_to_export(self):
+        """What's on screen (so the 'watched only' toggle applies to exports too), or None
+        after telling the user there's nothing to export."""
+        rows = self._visible_rows()
+        if not rows:
+            messagebox.showinfo("Export", "There are no rows to export. Turn off "
+                                "\"Show only price-watched routes\" or set a price watch first.")
+            return None
+        return rows
+
     def do_export_pdf(self):
+        rows = self._rows_to_export()
+        if rows is None:
+            return
         path = output_path(self.origin_code, "pdf")
         try:
-            export_pdf(self.display_rows, path, self.origin_code, self.origin_label)
+            export_pdf(rows, path, self.origin_code, self.origin_label)
         except Exception as exc:
             messagebox.showerror("Export failed", str(exc))
             return
@@ -1446,9 +1509,12 @@ class App(tk.Tk):
         messagebox.showinfo("Export complete", f"PDF saved to:\n{path}")
 
     def do_export_xlsx(self):
+        rows = self._rows_to_export()
+        if rows is None:
+            return
         path = output_path(self.origin_code, "xlsx")
         try:
-            export_xlsx(self.display_rows, path, self.origin_code, self.origin_label)
+            export_xlsx(rows, path, self.origin_code, self.origin_label)
         except Exception as exc:
             messagebox.showerror("Export failed", str(exc))
             return

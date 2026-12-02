@@ -4,6 +4,23 @@ All notable changes to `swa_deals_gui.pyw` (formerly `swa_deals_gui.py`,
 and before that `bwi_deals_gui.py`; and its companion script,
 `build_bwi_deals.py`), newest first.
 
+## 1.17.0 — Watched-routes filter
+- **Show only price-watched routes:** a new checkbox next to the home-airport
+  dropdown switches the table between the full fare list and just the
+  destinations that have a price watch. A note beside it shows the count
+  ("Showing 7 of 104 routes"), or says so when no watches are set for that
+  airport yet.
+- Sorting applies within what's shown. Adding or removing a watch while the
+  filter is on updates the table immediately (a selected row stays selected and
+  the scroll position is kept), and fetches/auto-refresh keep the filter on.
+  Watched rows keep their bold blue text and red/green price colors.
+- **Exports follow what's on screen:** with the filter on, the PDF and Excel
+  exports contain only the watched routes. If nothing is shown, exporting
+  explains why instead of producing an empty file.
+- A watched route that Southwest has dropped from its fare list (it varies day
+  to day) isn't shown, since there's no fare for it; it reappears if the route
+  comes back. The toggle starts off on each launch.
+
 ## 1.16.1 — Fares load automatically at startup
 - The app now fetches fares as soon as the window opens, so the table is filled
   without clicking **Fetch Latest Deals** (it used to open empty). Clicking Fetch
